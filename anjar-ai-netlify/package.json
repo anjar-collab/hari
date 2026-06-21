@@ -1,0 +1,6 @@
+{
+  "name": "anjar-ai-netlify",
+  "version": "1.0.0",
+  "description": "Anjar AI di Netlify — API key disimpan sebagai Environment Variable, bukan di kode.",
+  "private": true
+}

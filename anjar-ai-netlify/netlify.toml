@@ -1,0 +1,12 @@
+# Konfigurasi deploy Netlify untuk Anjar AI.
+# - "publish" menunjuk ke folder berisi file statis (index.html dll).
+# - "functions" menunjuk ke folder berisi Netlify Functions (chat.js, image.js, health.js)
+#   yang menyimpan & memakai API key dari Environment Variables, bukan dari kode.
+
+[build]
+  publish = "public"
+  functions = "netlify/functions"
+
+# Rate limiting dasar tidak tersedia native di Netlify Functions gratis,
+# jadi pastikan API key kamu punya batas kuota di sisi provider (OpenRouter/OpenAI)
+# untuk jaga-jaga kalau ada penyalahgunaan.

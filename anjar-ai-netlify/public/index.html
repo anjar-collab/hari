@@ -1,0 +1,2135 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#08080d">
+<meta name="description" content="Anjar AI — asisten cerdas berbahasa Indonesia untuk chat, analisis gambar, ringkasan, catatan belajar, kuis, dan ide kreatif.">
+<title>Anjar AI – Asisten Cerdas</title>
+<link rel="icon" id="favicon" type="image/webp" href="">
+<!-- Firebase SDK (compat, agar bisa dipakai langsung dengan <script> biasa tanpa bundler) -->
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-analytics-compat.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #08080d;
+    --surface: #111118;
+    --surface2: #191923;
+    --border: #26263a;
+    --accent: #7c6bff;
+    --accent2: #a78bfa;
+    --accent3: #38bdf8;
+    --text: #eceef5;
+    --muted: #8585ad;
+    --danger: #f87171;
+    --success: #4ade80;
+    --glow: rgba(124,107,255,0.15);
+    --shadow-sm: 0 1px 2px rgba(0,0,0,.3);
+    --shadow-md: 0 8px 24px rgba(0,0,0,.35);
+  }
+  .light {
+    --bg: #f4f5fb;
+    --surface: #ffffff;
+    --surface2: #f0f1fa;
+    --border: #dcdcef;
+    --text: #15152a;
+    --muted: #62628c;
+    --glow: rgba(124,107,255,0.08);
+    --shadow-sm: 0 1px 2px rgba(20,20,50,.06);
+    --shadow-md: 0 8px 24px rgba(20,20,50,.1);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; font-family:'Plus Jakarta Sans',sans-serif; background:var(--bg); color:var(--text); transition:background .3s,color .3s; overflow:hidden; overscroll-behavior:none; }
+  body { width:100%; position:fixed; inset:0; }
+  img { max-width:100%; }
+  button, input, textarea, select { font-size:16px; } /* mencegah auto-zoom iOS saat fokus input */
+
+  /* Layout */
+  .app { display:flex; height:100%; height:100dvh; overflow:hidden; width:100%; }
+
+  /* Sidebar */
+  .sidebar {
+    width:264px; min-width:264px; background:var(--surface); border-right:1px solid var(--border);
+    display:flex; flex-direction:column; overflow:hidden; transition:transform .28s ease, left .28s ease;
+  }
+  .sidebar-backdrop {
+    display:none; position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:190;
+    backdrop-filter:blur(2px);
+  }
+  .sidebar-backdrop.show { display:block; }
+  .sidebar-header {
+    padding:18px 18px 16px; border-bottom:1px solid var(--border);
+    display:flex; align-items:center; gap:10px;
+  }
+  .logo { display:flex; align-items:center; gap:9px; font-size:17px; font-weight:800; min-width:0; }
+  .logo-icon {
+    width:34px; height:34px; border-radius:50%; flex-shrink:0;
+    background:linear-gradient(135deg,var(--accent),var(--accent3));
+    display:flex; align-items:center; justify-content:center; font-size:16px;
+    overflow:hidden; box-shadow:0 0 0 2px var(--surface), 0 0 0 3.5px var(--accent2);
+  }
+  .logo-icon img { width:100%; height:100%; object-fit:cover; display:block; }
+  .logo span { background:linear-gradient(135deg,var(--accent2),var(--accent3)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+  .nav-section { padding:12px 10px 4px; }
+  .nav-label { font-size:10px; font-weight:700; letter-spacing:.12em; color:var(--muted); text-transform:uppercase; padding:0 8px 8px; }
+  .nav-item {
+    display:flex; align-items:center; gap:10px; padding:9px 12px; border-radius:10px;
+    cursor:pointer; font-size:13.5px; font-weight:500; color:var(--muted);
+    transition:all .18s; border:none; background:none; width:100%; text-align:left;
+  }
+  .nav-item:hover { background:var(--surface2); color:var(--text); }
+  .nav-item.active { background:var(--glow); color:var(--accent2); }
+  .nav-item .icon { width:20px; text-align:center; font-size:15px; }
+  .badge {
+    margin-left:auto; background:var(--accent); color:#fff;
+    font-size:10px; font-weight:700; padding:2px 6px; border-radius:99px;
+  }
+  .new-chat-btn {
+    background:var(--glow); color:var(--accent2); font-weight:700;
+    border:1px solid var(--border); box-shadow:var(--shadow-sm);
+  }
+  .new-chat-btn:hover { background:var(--accent); color:#fff; }
+
+  .sidebar-footer { margin-top:auto; padding:14px 10px; border-top:1px solid var(--border); }
+  .user-profile {
+    display:flex; align-items:center; gap:10px; padding:8px; border-radius:12px;
+    cursor:pointer; transition:.18s; margin-bottom:8px;
+  }
+  .user-profile:hover { background:var(--surface2); }
+  .user-avatar {
+    width:32px; height:32px; border-radius:10px; flex-shrink:0;
+    background:linear-gradient(135deg,var(--accent),var(--accent3));
+    color:#fff; font-weight:800; font-size:13px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .user-info { flex:1; overflow:hidden; }
+  .user-name { font-size:12.5px; font-weight:700; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .user-email { font-size:10.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .logout-btn {
+    background:none; border:none; color:var(--muted); cursor:pointer; font-size:15px;
+    padding:4px; border-radius:6px; transition:.18s; flex-shrink:0;
+  }
+  .logout-btn:hover { color:var(--danger); background:rgba(248,113,113,.1); }
+  .theme-toggle {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:8px 12px; font-size:13px; color:var(--muted);
+  }
+  .toggle-btn {
+    width:40px; height:22px; border-radius:99px; background:var(--surface2); border:1px solid var(--border);
+    position:relative; cursor:pointer; transition:.3s;
+  }
+  .toggle-btn.on { background:var(--accent); border-color:var(--accent); }
+  .toggle-dot {
+    position:absolute; top:2px; left:2px; width:16px; height:16px;
+    border-radius:50%; background:#fff; transition:.3s;
+  }
+  .toggle-btn.on .toggle-dot { left:20px; }
+
+  /* Main */
+  .main { flex:1; display:flex; flex-direction:column; overflow:hidden; min-width:0; }
+
+  /* Topbar */
+  .topbar {
+    padding:12px 16px; background:var(--surface); border-bottom:1px solid var(--border);
+    display:flex; align-items:center; gap:10px; flex-wrap:nowrap; min-width:0;
+    box-shadow:var(--shadow-sm); position:relative; z-index:10;
+  }
+  .topbar-title { font-size:15px; font-weight:700; flex:0 1 auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+  .mode-pills { display:flex; gap:6px; flex-shrink:1; overflow-x:auto; scrollbar-width:none; -ms-overflow-style:none; min-width:0; }
+  .mode-pills::-webkit-scrollbar { display:none; }
+  .pill {
+    padding:5px 12px; border-radius:99px; font-size:12px; font-weight:600; flex-shrink:0;
+    border:1px solid var(--border); background:none; color:var(--muted); cursor:pointer; transition:.18s; white-space:nowrap;
+  }
+  .pill.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .icon-btn {
+    width:34px; height:34px; min-width:34px; border-radius:9px; background:var(--surface2);
+    border:1px solid var(--border); display:flex; align-items:center; justify-content:center;
+    cursor:pointer; font-size:16px; transition:.18s; color:var(--muted); flex-shrink:0;
+  }
+  .icon-btn:hover { background:var(--border); color:var(--text); }
+
+  .quota-badge {
+    font-size:11px; font-weight:700; padding:5px 11px; border-radius:99px; flex-shrink:0;
+    background:var(--glow); color:var(--accent2); border:1px solid var(--border);
+    white-space:nowrap;
+  }
+  .quota-badge.quota-low { color:#f59e0b; border-color:#f59e0b; background:rgba(245,158,11,.1); }
+  .quota-badge.quota-empty { color:var(--danger); border-color:var(--danger); background:rgba(248,113,113,.1); }
+
+  /* Content area */
+  .content { flex:1; display:flex; flex-direction:column; overflow:hidden; min-width:0; min-height:0; }
+
+  /* Panel views */
+  .panel { display:none; flex:1; flex-direction:column; overflow:hidden; min-width:0; min-height:0; }
+  .panel.active { display:flex; }
+
+  /* Chat */
+  .chat-messages {
+    flex:1; overflow-y:auto; overflow-x:hidden; padding:20px 16px; display:flex; flex-direction:column; gap:16px;
+    scroll-behavior:smooth;
+  }
+  .chat-messages::-webkit-scrollbar { width:4px; }
+  .chat-messages::-webkit-scrollbar-track { background:transparent; }
+  .chat-messages::-webkit-scrollbar-thumb { background:var(--border); border-radius:4px; }
+
+  .msg { display:flex; gap:10px; max-width:780px; width:100%; min-width:0; }
+  .msg.ai { max-width:820px; }
+  .msg.user { flex-direction:row-reverse; margin-left:auto; }
+  .msg-avatar {
+    width:32px; height:32px; border-radius:10px; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center; font-size:14px; overflow:hidden;
+  }
+  .msg.ai .msg-avatar { background:linear-gradient(135deg,var(--accent),var(--accent3)); }
+  .msg.ai .msg-avatar img { width:100%; height:100%; object-fit:cover; }
+  .msg.user .msg-avatar { background:var(--surface2); border:1px solid var(--border); }
+  .avatar-fallback { color:#fff; font-weight:800; font-size:13px; letter-spacing:.02em; }
+  .msg.user .avatar-fallback { color:var(--accent2); }
+  .msg-img {
+    display:block; max-width:min(280px,60vw); max-height:280px; width:100%; height:auto;
+    border-radius:12px; margin-bottom:8px; cursor:pointer; object-fit:cover;
+    border:1px solid rgba(255,255,255,.15);
+  }
+  .msg-bubble {
+    padding:12px 16px; border-radius:14px; font-size:14px; line-height:1.65;
+    max-width:100%; min-width:0; overflow-wrap:break-word; word-break:break-word;
+  }
+  .msg.ai .msg-bubble { background:none; border:none; padding:2px 0; }
+  .msg.user .msg-bubble { background:var(--accent); color:#fff; border-top-right-radius:4px; }
+  .msg-meta { font-size:11px; color:var(--muted); margin-top:5px; }
+
+  .typing-indicator { display:flex; gap:4px; align-items:center; padding:4px 0; }
+  .dot { width:7px; height:7px; border-radius:50%; background:var(--accent2); animation:bounce 1.2s infinite; }
+  .dot:nth-child(2) { animation-delay:.2s; }
+  .dot:nth-child(3) { animation-delay:.4s; }
+  @keyframes bounce { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-6px)} }
+
+  /* Input area */
+  .input-area {
+    padding:14px 16px calc(16px + env(safe-area-inset-bottom)); background:var(--surface); border-top:1px solid var(--border);
+  }
+  .input-row { display:flex; gap:8px; align-items:flex-end; min-width:0; }
+  .input-wrap {
+    flex:1; min-width:0; background:var(--surface2); border:1px solid var(--border); border-radius:14px;
+    display:flex; align-items:flex-end; gap:8px; padding:10px 12px;
+    transition:.2s;
+  }
+  .input-wrap:focus-within { border-color:var(--accent); }
+  .chat-input {
+    flex:1; min-width:0; background:none; border:none; outline:none; color:var(--text);
+    font-family:inherit; font-size:15px; line-height:1.5; resize:none; max-height:140px;
+    min-height:22px;
+  }
+  .chat-input::placeholder { color:var(--muted); }
+  .attach-btn { background:none; border:none; cursor:pointer; color:var(--muted); font-size:18px; padding:0; transition:.18s; }
+  .attach-btn:hover { color:var(--accent2); }
+  .send-btn {
+    width:42px; height:42px; border-radius:12px; border:none; cursor:pointer;
+    background:linear-gradient(135deg,var(--accent),var(--accent3));
+    color:#fff; font-size:18px; display:flex; align-items:center; justify-content:center;
+    transition:.18s; flex-shrink:0; box-shadow:0 4px 14px var(--glow);
+  }
+  .send-btn:hover { opacity:.85; transform:scale(1.05); }
+  .send-btn:disabled { opacity:.4; transform:none; cursor:not-allowed; }
+
+  /* Image preview in input */
+  .img-preview-bar {
+    display:flex; gap:8px; padding:8px 0 0; flex-wrap:wrap;
+  }
+  .img-thumb {
+    position:relative; width:60px; height:60px; border-radius:8px; overflow:hidden;
+    border:1px solid var(--border);
+  }
+  .img-thumb img { width:100%; height:100%; object-fit:cover; }
+  .img-thumb-remove {
+    position:absolute; top:2px; right:2px; width:16px; height:16px; border-radius:50%;
+    background:rgba(0,0,0,.7); color:#fff; font-size:9px; display:flex;
+    align-items:center; justify-content:center; cursor:pointer; border:none;
+  }
+
+  /* Welcome screen */
+  .welcome {
+    flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    padding:24px 16px; text-align:center; min-width:0; overflow-y:auto;
+  }
+  .welcome-logo {
+    width:76px; height:76px; border-radius:50%; overflow:hidden;
+    background:linear-gradient(135deg,var(--accent),var(--accent3));
+    display:flex; align-items:center; justify-content:center; font-size:34px;
+    margin-bottom:18px; box-shadow:0 8px 32px var(--glow), 0 0 0 4px var(--surface), 0 0 0 6px var(--accent2);
+  }
+  .welcome-logo img { width:100%; height:100%; object-fit:cover; display:block; }
+  .welcome h1 { font-size:24px; font-weight:800; margin-bottom:8px; }
+  .welcome p { color:var(--muted); font-size:13.5px; max-width:380px; line-height:1.7; }
+  .quick-actions { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:22px; max-width:560px; }
+  .quick-btn {
+    padding:8px 14px; border-radius:10px; background:var(--surface2); border:1px solid var(--border);
+    font-size:12.5px; color:var(--text); cursor:pointer; transition:.18s; font-family:inherit;
+    max-width:100%; overflow-wrap:break-word;
+  }
+  .quick-btn:hover { border-color:var(--accent); color:var(--accent2); }
+
+  /* Drop zone overlay */
+  .drop-overlay {
+    position:fixed; inset:0; background:rgba(124,107,255,.12); backdrop-filter:blur(4px);
+    border:3px dashed var(--accent); border-radius:16px; display:none;
+    align-items:center; justify-content:center; z-index:999; flex-direction:column; gap:12px;
+    font-size:18px; font-weight:700; color:var(--accent2);
+  }
+  .drop-overlay.show { display:flex; }
+
+  /* Image panel */
+  .tool-panel { flex:1; overflow-y:auto; overflow-x:hidden; padding:20px 16px; min-width:0; }
+  .tool-panel::-webkit-scrollbar { width:4px; }
+  .tool-panel::-webkit-scrollbar-thumb { background:var(--border); border-radius:4px; }
+
+  .section-title { font-size:17px; font-weight:800; margin-bottom:6px; }
+  .section-sub { color:var(--muted); font-size:13px; margin-bottom:20px; }
+
+  .upload-zone {
+    border:2px dashed var(--border); border-radius:16px; padding:32px 20px;
+    text-align:center; cursor:pointer; transition:.2s; position:relative;
+    background:var(--surface2);
+  }
+  .upload-zone:hover, .upload-zone.drag { border-color:var(--accent); background:var(--glow); }
+  .upload-zone input { position:absolute; inset:0; opacity:0; cursor:pointer; }
+  .upload-zone .uz-icon { font-size:36px; margin-bottom:10px; }
+  .upload-zone p { color:var(--muted); font-size:12.5px; }
+  .upload-zone strong { color:var(--text); display:block; margin-bottom:4px; font-size:14.5px; }
+
+  .uploaded-img-wrap { margin-top:20px; }
+  .uploaded-img-wrap img { max-width:100%; border-radius:12px; border:1px solid var(--border); max-height:320px; object-fit:contain; }
+
+  .action-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:10px; margin-top:16px; }
+  .action-card {
+    padding:14px 10px; border-radius:12px; background:var(--surface2); border:1px solid var(--border);
+    cursor:pointer; transition:.18s; text-align:center; font-size:12.5px; font-weight:600; min-width:0;
+  }
+  .action-card .ac-icon { font-size:21px; margin-bottom:6px; }
+  .action-card:hover { border-color:var(--accent); background:var(--glow); color:var(--accent2); }
+
+  .result-box {
+    margin-top:20px; padding:16px; border-radius:12px; background:var(--surface2);
+    border:1px solid var(--border); font-size:14px; line-height:1.7;
+    min-height:80px; white-space:pre-wrap; overflow-wrap:break-word; word-break:break-word;
+  }
+  .result-box.loading { color:var(--muted); }
+  .result-box.error { border-color:var(--danger); color:var(--danger); }
+
+  /* Generator panel */
+  .gen-form { display:flex; flex-direction:column; gap:14px; min-width:0; }
+  .form-label { font-size:13px; font-weight:600; color:var(--muted); margin-bottom:6px; display:block; }
+  .form-input, .form-textarea, .form-select {
+    width:100%; padding:11px 14px; border-radius:10px; font-size:15px;
+    background:var(--surface2); border:1px solid var(--border); color:var(--text);
+    font-family:inherit; outline:none; transition:.18s;
+  }
+  .form-input:focus, .form-textarea:focus, .form-select:focus { border-color:var(--accent); }
+  .form-textarea { resize:vertical; min-height:90px; line-height:1.6; }
+  .form-select option { background:var(--surface); }
+  .style-grid { display:flex; gap:8px; flex-wrap:wrap; }
+  .style-chip {
+    padding:6px 14px; border-radius:99px; background:var(--surface2);
+    border:1px solid var(--border); font-size:12.5px; cursor:pointer; transition:.18s;
+  }
+  .style-chip.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+
+  .btn-primary {
+    padding:12px 24px; border-radius:12px; font-size:14px; font-weight:700;
+    background:linear-gradient(135deg,var(--accent),var(--accent3));
+    border:none; color:#fff; cursor:pointer; font-family:inherit; transition:.18s;
+    box-shadow:0 4px 14px var(--glow);
+  }
+  .btn-primary:hover { opacity:.85; transform:translateY(-1px); }
+  .btn-primary:disabled { opacity:.4; transform:none; cursor:not-allowed; }
+  .btn-secondary {
+    padding:10px 18px; border-radius:10px; font-size:13px; font-weight:600;
+    background:var(--surface2); border:1px solid var(--border); color:var(--text);
+    cursor:pointer; font-family:inherit; transition:.18s;
+  }
+  .btn-secondary:hover { border-color:var(--accent2); }
+
+  /* Quiz */
+  .quiz-question { margin-bottom:20px; padding:16px; background:var(--surface2); border-radius:12px; border:1px solid var(--border); }
+  .quiz-q { font-size:14px; font-weight:600; margin-bottom:10px; }
+  .quiz-opts { display:flex; flex-direction:column; gap:6px; }
+  .quiz-opt {
+    padding:8px 12px; border-radius:8px; background:var(--bg); border:1px solid var(--border);
+    font-size:13px; cursor:pointer; transition:.18s;
+  }
+  .quiz-opt:hover { border-color:var(--accent2); }
+  .quiz-opt.correct { background:rgba(74,222,128,.1); border-color:var(--success); }
+  .quiz-opt.wrong { background:rgba(248,113,113,.1); border-color:var(--danger); }
+
+  /* History */
+  .history-list { display:flex; flex-direction:column; gap:10px; }
+  .history-item {
+    padding:14px 16px; border-radius:12px; background:var(--surface2); border:1px solid var(--border);
+    cursor:pointer; transition:.18s;
+  }
+  .history-item:hover { border-color:var(--accent2); }
+  .hi-title { font-size:13.5px; font-weight:600; margin-bottom:4px; }
+  .hi-preview { font-size:12px; color:var(--muted); }
+  .hi-meta { font-size:11px; color:var(--muted); margin-top:6px; display:flex; gap:10px; }
+  .hi-tag {
+    font-size:10px; font-weight:700; padding:2px 7px; border-radius:99px;
+    background:var(--glow); color:var(--accent2); border:1px solid var(--border);
+  }
+
+  /* Progress spinner */
+  .spinner {
+    width:20px; height:20px; border:2.5px solid var(--border); border-top-color:var(--accent);
+    border-radius:50%; animation:spin .7s linear infinite; display:inline-block;
+  }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  /* Scrollbar */
+  .tool-panel::-webkit-scrollbar { width:4px; }
+  .tool-panel::-webkit-scrollbar-track { background:transparent; }
+
+  /* Mobile */
+  .menu-toggle { display:none; }
+  @media(max-width:768px) {
+    .sidebar {
+      position:fixed; left:0; top:0; bottom:0; z-index:200; width:82%; max-width:300px; min-width:0;
+      transform:translateX(-100%); box-shadow:0 0 40px rgba(0,0,0,.4);
+    }
+    .sidebar.open { transform:translateX(0); }
+    .menu-toggle { display:flex !important; }
+    .topbar { padding:10px 12px; gap:8px; }
+    .topbar-title { display:none; }
+    .mode-pills { gap:5px; }
+    .pill { padding:5px 10px; font-size:11.5px; }
+    .quota-badge { font-size:10px; padding:4px 9px; }
+    .chat-messages { padding:16px 12px; gap:14px; }
+    .msg, .msg.ai { max-width:100%; }
+    .input-area { padding:12px 12px calc(14px + env(safe-area-inset-bottom)); }
+    .tool-panel { padding:18px 14px; }
+    .section-title { font-size:16px; }
+    .action-grid { grid-template-columns:repeat(2,1fr); }
+    .welcome h1 { font-size:21px; }
+    .welcome-logo { width:64px; height:64px; }
+    .login-card { padding:30px 22px 24px; }
+    .quick-actions { gap:6px; }
+    .quick-btn { font-size:12px; padding:7px 12px; }
+    .style-grid { gap:6px; }
+    .style-chip { font-size:12px; padding:5px 12px; }
+  }
+  @media(max-width:400px) {
+    .action-grid { grid-template-columns:1fr 1fr; }
+    .mode-pills .pill:nth-child(3) { display:none; } /* sembunyikan 'Ringkasan' di layar sangat sempit, masih bisa lewat input */
+  }
+
+  /* Markdown-like in bubbles */
+  .msg-bubble code { background:rgba(255,255,255,.1); padding:1px 5px; border-radius:4px; font-family:'JetBrains Mono',monospace; font-size:12px; }
+  .msg.ai .msg-bubble code { background:var(--bg); }
+  .msg-bubble strong { font-weight:700; }
+
+  /* Image result */
+  .gen-result-img { border-radius:14px; max-width:100%; border:1px solid var(--border); margin-top:16px; }
+  .img-actions { display:flex; gap:8px; margin-top:10px; }
+
+  /* Notification toast */
+  .toast {
+    position:fixed; bottom:20px; left:16px; right:16px; max-width:380px; margin:0 auto;
+    background:var(--surface2); border:1px solid var(--border);
+    padding:12px 18px; border-radius:12px; font-size:13px; font-weight:600;
+    box-shadow:0 8px 32px rgba(0,0,0,.3); z-index:999; transition:.3s;
+    transform:translateY(80px); opacity:0; text-align:center;
+  }
+  .toast.show { transform:translateY(0); opacity:1; }
+  .toast.success { border-color:var(--success); color:var(--success); }
+  .toast.error { border-color:var(--danger); color:var(--danger); }
+
+  /* Empty state */
+  .empty-state { padding:40px; text-align:center; color:var(--muted); }
+  .empty-state .es-icon { font-size:40px; margin-bottom:12px; }
+
+  /* Drag hint bar */
+  .drag-hint { font-size:12px; color:var(--muted); text-align:center; margin-top:8px; }
+
+  /* Result actions */
+  .result-actions { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+
+  /* Separator */
+  hr.sep { border:none; border-top:1px solid var(--border); margin:20px 0; }
+
+  /* ═══════════════════════════════════════════════
+     LOGIN OVERLAY
+     ═══════════════════════════════════════════════ */
+  .login-overlay {
+    position:fixed; inset:0; z-index:2000;
+    background:
+      radial-gradient(circle at 15% 20%, rgba(124,107,255,.25), transparent 45%),
+      radial-gradient(circle at 85% 80%, rgba(56,189,248,.18), transparent 50%),
+      var(--bg);
+    display:flex; align-items:center; justify-content:center; padding:20px;
+    overflow-y:auto;
+  }
+  .login-overlay.hidden { display:none; }
+  .login-card {
+    width:100%; max-width:380px; background:var(--surface); border:1px solid var(--border);
+    border-radius:20px; padding:36px 30px 28px; text-align:center;
+    box-shadow:0 24px 60px rgba(0,0,0,.35);
+    animation:loginIn .4s ease; min-width:0;
+  }
+  @keyframes loginIn { from{opacity:0; transform:translateY(10px) scale(.98);} to{opacity:1; transform:translateY(0) scale(1);} }
+  .login-logo {
+    width:64px; height:64px; margin:0 auto 16px; border-radius:50%; overflow:hidden;
+    background:linear-gradient(135deg,var(--accent),var(--accent3));
+    display:flex; align-items:center; justify-content:center;
+    font-size:24px; font-weight:800; color:#fff;
+    box-shadow:0 8px 24px var(--glow), 0 0 0 4px var(--surface), 0 0 0 6px var(--accent2);
+  }
+  .login-logo img { width:100%; height:100%; object-fit:cover; display:block; }
+  .login-card h1 { font-size:21px; font-weight:800; margin-bottom:6px; }
+  .login-sub { color:var(--muted); font-size:13.5px; line-height:1.6; margin-bottom:26px; }
+  .google-btn {
+    width:100%; display:flex; align-items:center; justify-content:center; gap:10px;
+    padding:12px 16px; border-radius:12px; border:1px solid var(--border);
+    background:var(--surface2); color:var(--text); font-family:inherit;
+    font-size:14px; font-weight:600; cursor:pointer; transition:.18s;
+  }
+  .google-btn:hover { border-color:var(--accent2); background:var(--glow); }
+  .google-btn:disabled { opacity:.6; cursor:not-allowed; }
+  .google-btn .spinner { width:16px; height:16px; border-width:2px; }
+  .google-btn-fallback {
+    margin-top:10px; font-size:12px; color:var(--danger); background:rgba(248,113,113,.08);
+    border:1px solid var(--danger); border-radius:10px; padding:10px 12px; line-height:1.5;
+  }
+  .login-divider {
+    display:flex; align-items:center; gap:10px; margin:18px 0;
+    color:var(--muted); font-size:11.5px; text-transform:uppercase; letter-spacing:.08em;
+  }
+  .login-divider::before, .login-divider::after { content:''; flex:1; height:1px; background:var(--border); }
+  .guest-btn {
+    width:100%; padding:12px 16px; border-radius:12px; border:1px solid var(--border);
+    background:none; color:var(--muted); font-family:inherit; font-size:13.5px; font-weight:600;
+    cursor:pointer; transition:.18s;
+  }
+  .guest-btn:hover { color:var(--text); border-color:var(--text); }
+  .login-footnote { color:var(--muted); font-size:11.5px; line-height:1.6; margin-top:22px; }
+</style>
+</head>
+<body>
+
+<!-- LOGIN OVERLAY -->
+<div class="login-overlay" id="loginOverlay">
+  <div class="login-card">
+    <div class="login-logo" data-anjar-logo>A</div>
+    <h1>Anjar AI</h1>
+    <p class="login-sub">Masuk atau daftar dengan Google untuk mulai mengobrol dengan asisten cerdasmu.</p>
+
+    <button class="google-btn" id="googleLoginBtn" onclick="startGoogleLogin()">
+      <svg width="18" height="18" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg">
+        <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84c-.21 1.12-.84 2.07-1.8 2.71v2.26h2.91c1.7-1.57 2.69-3.88 2.69-6.61z"/>
+        <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.91-2.26c-.81.54-1.84.86-3.05.86-2.35 0-4.34-1.58-5.05-3.71H.96v2.33C2.44 15.98 5.48 18 9 18z"/>
+        <path fill="#FBBC05" d="M3.95 10.71c-.18-.54-.28-1.11-.28-1.71s.1-1.17.28-1.71V4.96H.96C.35 6.18 0 7.55 0 9s.35 2.82.96 4.04l2.99-2.33z"/>
+        <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58C13.46.89 11.43 0 9 0 5.48 0 2.44 2.02.96 4.96l2.99 2.33C4.66 5.16 6.65 3.58 9 3.58z"/>
+      </svg>
+      <span id="googleBtnLabel">Masuk / Daftar dengan Google</span>
+    </button>
+    <div class="google-btn-fallback" id="googleBtnFallback" style="display:none;">
+      Firebase belum terhubung. Pastikan firebaseConfig sudah diisi di kode dan domain ini sudah ditambahkan di Firebase Console &rarr; Authentication &rarr; Settings &rarr; Authorized domains.
+    </div>
+
+    <div class="login-divider"><span>atau</span></div>
+
+    <button class="guest-btn" onclick="startGuestLogin()">Lanjutkan sebagai Tamu</button>
+
+    <p class="login-footnote">Dengan masuk, kamu menyetujui penggunaan riwayat percakapan untuk membantu Anjar AI mengingat konteks obrolanmu di perangkat ini.</p>
+  </div>
+</div>
+
+<div class="app" id="app">
+  <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="closeSidebar()"></div>
+  <!-- Sidebar -->
+  <div class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">
+        <div class="logo-icon" data-anjar-logo>A</div>
+        <span>Anjar AI</span>
+      </div>
+    </div>
+
+    <div class="nav-section" style="padding-top:14px;">
+      <button class="nav-item new-chat-btn" onclick="newChat()">
+        <span class="icon">➕</span> Obrolan Baru
+      </button>
+    </div>
+
+    <div class="nav-section">
+      <div class="nav-label">Menu Utama</div>
+      <button class="nav-item active" data-panel="chat" onclick="switchPanel('chat', this)">
+        <span class="icon">💬</span> Chat AI
+      </button>
+      <button class="nav-item" data-panel="image-understand" onclick="switchPanel('image-understand', this)">
+        <span class="icon">🖼️</span> Analisis Gambar
+      </button>
+      <button class="nav-item" data-panel="image-gen" onclick="switchPanel('image-gen', this)">
+        <span class="icon">🎨</span> Buat Gambar
+      </button>
+      <button class="nav-item" data-panel="summarizer" onclick="switchPanel('summarizer', this)">
+        <span class="icon">📚</span> Ringkasan
+      </button>
+      <button class="nav-item" data-panel="notes" onclick="switchPanel('notes', this)">
+        <span class="icon">📝</span> Catatan AI
+      </button>
+      <button class="nav-item" data-panel="quiz" onclick="switchPanel('quiz', this)">
+        <span class="icon">🧪</span> Kuis AI
+      </button>
+      <button class="nav-item" data-panel="ideas" onclick="switchPanel('ideas', this)">
+        <span class="icon">💡</span> Ide Generator
+      </button>
+    </div>
+
+    <div class="nav-section" style="margin-top:8px;">
+      <div class="nav-label">Lainnya</div>
+      <button class="nav-item" data-panel="history" onclick="switchPanel('history', this)">
+        <span class="icon">📊</span> Riwayat Chat
+      </button>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="user-profile" id="userProfile" onclick="toggleProfileMenu()">
+        <div class="user-avatar" id="userAvatar">A</div>
+        <div class="user-info">
+          <div class="user-name" id="userName">Tamu</div>
+          <div class="user-email" id="userEmail">Mode tamu</div>
+        </div>
+        <button class="logout-btn" onclick="event.stopPropagation();logoutUser()" title="Keluar">⏻</button>
+      </div>
+      <div class="theme-toggle">
+        <span>Mode Gelap</span>
+        <div class="toggle-btn on" id="themeToggle" onclick="toggleTheme()">
+          <div class="toggle-dot"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main -->
+  <div class="main">
+    <div class="topbar">
+      <button class="icon-btn menu-toggle" onclick="toggleSidebar()">☰</button>
+      <div class="topbar-title" id="topbarTitle">💬 Chat AI</div>
+      <div class="mode-pills" id="modePills">
+        <button class="pill active" onclick="setMode('simple',this)">Simple</button>
+        <button class="pill" onclick="setMode('detail',this)">Detail</button>
+        <button class="pill" onclick="setMode('ringkasan',this)">Ringkasan</button>
+      </div>
+      <div class="quota-badge" id="quotaBadge" title="Sisa kuota chat Premium hari ini">Kuota: 50/50</div>
+      <button class="icon-btn" title="Hapus chat" onclick="clearChat()">🗑️</button>
+    </div>
+
+    <div class="content">
+
+      <!-- CHAT PANEL -->
+      <div class="panel active" id="panel-chat">
+        <div class="chat-messages" id="chatMessages">
+          <div class="welcome" id="welcome">
+            <div class="welcome-logo" data-anjar-logo>A</div>
+            <h1>Halo! Saya Anjar AI</h1>
+            <p>Asisten cerdas yang siap bantu kamu belajar, berkarya, dan berpikir lebih baik. Tanya apa saja!</p>
+            <div class="quick-actions">
+              <button class="quick-btn" onclick="sendQuick('Jelaskan konsep machine learning dengan mudah')">🤖 Apa itu ML?</button>
+              <button class="quick-btn" onclick="sendQuick('Buatkan contoh surat lamaran kerja profesional')">📄 Surat Lamaran</button>
+              <button class="quick-btn" onclick="sendQuick('Berikan 5 tips belajar efektif untuk pelajar')">📚 Tips Belajar</button>
+              <button class="quick-btn" onclick="sendQuick('Jelaskan perbedaan Python dan JavaScript')">💻 Python vs JS</button>
+              <button class="quick-btn" onclick="sendQuick('Bantu saya brainstorm ide bisnis online modal kecil')">💰 Ide Bisnis</button>
+              <button class="quick-btn" onclick="sendQuick('Rangkum: apa itu fotosintesis?')">🌿 Fotosintesis</button>
+            </div>
+          </div>
+        </div>
+        <div class="input-area">
+          <div id="imgPreviewBar" class="img-preview-bar" style="display:none;"></div>
+          <div class="input-row">
+            <div class="input-wrap">
+              <label class="attach-btn" title="Upload gambar">
+                📎
+                <input type="file" accept="image/*" style="display:none" id="chatFileInput" onchange="handleChatImage(this)">
+              </label>
+              <textarea class="chat-input" id="chatInput" placeholder="Tanya apa saja... (Enter untuk kirim, Shift+Enter baris baru)" rows="1" onkeydown="handleEnter(event)" oninput="autoResize(this)"></textarea>
+            </div>
+            <button class="send-btn" id="sendBtn" onclick="sendChat()">➤</button>
+          </div>
+          <div class="drag-hint">💡 Drag & drop gambar ke sini untuk dianalisis</div>
+        </div>
+      </div>
+
+      <!-- IMAGE UNDERSTAND PANEL -->
+      <div class="panel" id="panel-image-understand">
+        <div class="tool-panel">
+          <div class="section-title">🖼️ Analisis Gambar</div>
+          <div class="section-sub">Upload gambar dan pilih analisis yang kamu inginkan</div>
+          <div class="upload-zone" id="imgUploadZone" onclick="document.getElementById('imgFileInput').click()">
+            <input type="file" id="imgFileInput" accept="image/*" style="display:none" onchange="handleImgUpload(this)">
+            <div class="uz-icon">🖼️</div>
+            <strong>Klik atau drag & drop gambar</strong>
+            <p>Format: JPG, PNG, WEBP, GIF • Maks 10MB</p>
+          </div>
+          <div class="uploaded-img-wrap" id="uploadedImgWrap" style="display:none">
+            <img id="uploadedImg" src="" alt="uploaded">
+          </div>
+          <div id="imgActionWrap" style="display:none;margin-top:16px;">
+            <div class="form-label">Pilih Analisis:</div>
+            <div class="action-grid">
+              <div class="action-card" onclick="analyzeImage('describe')"><div class="ac-icon">👁️</div>Jelaskan Gambar</div>
+              <div class="action-card" onclick="analyzeImage('ocr')"><div class="ac-icon">📝</div>Baca Teks (OCR)</div>
+              <div class="action-card" onclick="analyzeImage('diagram')"><div class="ac-icon">📊</div>Analisis Diagram</div>
+              <div class="action-card" onclick="analyzeImage('ask')"><div class="ac-icon">❓</div>Tanya Tentang Gambar</div>
+            </div>
+            <div id="imgCustomQ" style="display:none;margin-top:12px;">
+              <input class="form-input" id="imgQuestion" placeholder="Tulis pertanyaanmu tentang gambar...">
+              <div style="margin-top:8px;"><button class="btn-primary" onclick="doImageAsk()">Tanya →</button></div>
+            </div>
+          </div>
+          <div class="result-box loading" id="imgResult" style="display:none">Menganalisis...</div>
+          <div class="result-actions" id="imgResultActions" style="display:none">
+            <button class="btn-secondary" onclick="copyResult('imgResult')">📋 Salin</button>
+            <button class="btn-secondary" onclick="saveToHistory('Analisis Gambar', document.getElementById('imgResult').textContent, 'image')">💾 Simpan</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- IMAGE GEN PANEL -->
+      <div class="panel" id="panel-image-gen">
+        <div class="tool-panel">
+          <div class="section-title">🎨 Buat Gambar AI</div>
+          <div class="section-sub">Deskripsikan gambar yang kamu inginkan</div>
+          <div class="gen-form">
+            <div>
+              <label class="form-label">Deskripsi Gambar</label>
+              <textarea class="form-textarea" id="genPrompt" placeholder="Contoh: Ruang belajar futuristik dengan lampu neon biru, rak buku tinggi, dan meja hologram..."></textarea>
+            </div>
+            <div>
+              <label class="form-label">Style</label>
+              <div class="style-grid" id="styleGrid">
+                <div class="style-chip active" onclick="selectStyle(this,'realistis')">📷 Realistis</div>
+                <div class="style-chip" onclick="selectStyle(this,'anime')">🎌 Anime</div>
+                <div class="style-chip" onclick="selectStyle(this,'minimalis')">⬜ Minimalis</div>
+                <div class="style-chip" onclick="selectStyle(this,'3D render')">🎲 3D Render</div>
+                <div class="style-chip" onclick="selectStyle(this,'watercolor')">🎨 Watercolor</div>
+                <div class="style-chip" onclick="selectStyle(this,'digital art')">🖥️ Digital Art</div>
+              </div>
+            </div>
+            <button class="btn-primary" id="genImgBtn" onclick="generateImage()">✨ Buat Gambar</button>
+          </div>
+          <div id="genImgResult" style="display:none;margin-top:20px;">
+            <div class="result-box" id="genImgDesc"></div>
+            <div id="genImgPicWrap" style="display:none;margin-top:12px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUMMARIZER PANEL -->
+      <div class="panel" id="panel-summarizer">
+        <div class="tool-panel">
+          <div class="section-title">📚 Ringkasan AI</div>
+          <div class="section-sub">Paste teks atau artikel, AI akan merangkumnya</div>
+          <div class="gen-form">
+            <div>
+              <label class="form-label">Teks / Artikel</label>
+              <textarea class="form-textarea" id="sumInput" placeholder="Paste teks, artikel, atau materi yang ingin diringkas..." style="min-height:160px;"></textarea>
+            </div>
+            <div>
+              <label class="form-label">Jenis Ringkasan</label>
+              <div class="style-grid" id="sumTypeGrid">
+                <div class="style-chip active" onclick="selectSumType(this,'poin')">📌 Poin-Poin</div>
+                <div class="style-chip" onclick="selectSumType(this,'paragraf')">📄 Paragraf</div>
+                <div class="style-chip" onclick="selectSumType(this,'singkat')">⚡ Super Singkat</div>
+              </div>
+            </div>
+            <button class="btn-primary" id="sumBtn" onclick="doSummarize()">📚 Ringkas Sekarang</button>
+          </div>
+          <div class="result-box" id="sumResult" style="display:none;"></div>
+          <div class="result-actions" id="sumResultActions" style="display:none">
+            <button class="btn-secondary" onclick="copyResult('sumResult')">📋 Salin</button>
+            <button class="btn-secondary" onclick="saveToHistory('Ringkasan', document.getElementById('sumResult').textContent, 'summary')">💾 Simpan</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- NOTES PANEL -->
+      <div class="panel" id="panel-notes">
+        <div class="tool-panel">
+          <div class="section-title">📝 Catatan AI</div>
+          <div class="section-sub">Ubah materi menjadi catatan terstruktur dan rapi</div>
+          <div class="gen-form">
+            <div>
+              <label class="form-label">Topik atau Materi</label>
+              <textarea class="form-textarea" id="notesInput" placeholder="Contoh: Fotosintesis, Hukum Newton, Materi Sejarah Indonesia, dll..." style="min-height:120px;"></textarea>
+            </div>
+            <button class="btn-primary" id="notesBtn" onclick="doNotes()">📝 Buat Catatan</button>
+          </div>
+          <div class="result-box" id="notesResult" style="display:none;"></div>
+          <div class="result-actions" id="notesResultActions" style="display:none">
+            <button class="btn-secondary" onclick="copyResult('notesResult')">📋 Salin</button>
+            <button class="btn-secondary" onclick="saveToHistory('Catatan', document.getElementById('notesResult').textContent, 'notes')">💾 Simpan</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- QUIZ PANEL -->
+      <div class="panel" id="panel-quiz">
+        <div class="tool-panel">
+          <div class="section-title">🧪 Kuis AI</div>
+          <div class="section-sub">Buat soal latihan otomatis dari topik apapun</div>
+          <div class="gen-form">
+            <div>
+              <label class="form-label">Topik Kuis</label>
+              <input class="form-input" id="quizTopic" placeholder="Contoh: Matematika Kelas 10, Sejarah Indonesia, Fisika Gerak...">
+            </div>
+            <div style="display:flex;gap:12px;flex-wrap:wrap;">
+              <div style="flex:1;min-width:110px;">
+                <label class="form-label">Jenis Soal</label>
+                <select class="form-select" id="quizType">
+                  <option value="pilihan ganda">Pilihan Ganda (PG)</option>
+                  <option value="esai singkat">Essay Singkat</option>
+                  <option value="benar/salah">Benar / Salah</option>
+                </select>
+              </div>
+              <div style="flex:1;min-width:110px;">
+                <label class="form-label">Level</label>
+                <select class="form-select" id="quizLevel">
+                  <option value="mudah">Mudah</option>
+                  <option value="sedang">Sedang</option>
+                  <option value="sulit">Sulit</option>
+                </select>
+              </div>
+              <div style="flex:1;min-width:110px;">
+                <label class="form-label">Jumlah Soal</label>
+                <select class="form-select" id="quizCount">
+                  <option value="5">5 Soal</option>
+                  <option value="10" selected>10 Soal</option>
+                  <option value="15">15 Soal</option>
+                </select>
+              </div>
+            </div>
+            <button class="btn-primary" id="quizBtn" onclick="doQuiz()">🧪 Buat Kuis</button>
+          </div>
+          <div id="quizResult" style="display:none;margin-top:20px;"></div>
+        </div>
+      </div>
+
+      <!-- IDEAS PANEL -->
+      <div class="panel" id="panel-ideas">
+        <div class="tool-panel">
+          <div class="section-title">💡 Ide Generator</div>
+          <div class="section-sub">Dapatkan inspirasi untuk tugas, skripsi, project, atau bisnis</div>
+          <div class="gen-form">
+            <div>
+              <label class="form-label">Kategori Ide</label>
+              <div class="style-grid" id="ideaCatGrid">
+                <div class="style-chip active" onclick="selectIdeaCat(this,'tugas sekolah/kuliah')">📚 Tugas</div>
+                <div class="style-chip" onclick="selectIdeaCat(this,'topik skripsi')">🎓 Skripsi</div>
+                <div class="style-chip" onclick="selectIdeaCat(this,'project teknologi')">💻 Project IT</div>
+                <div class="style-chip" onclick="selectIdeaCat(this,'ide bisnis online')">💰 Bisnis</div>
+                <div class="style-chip" onclick="selectIdeaCat(this,'kreasi konten')">🎬 Konten</div>
+              </div>
+            </div>
+            <div>
+              <label class="form-label">Konteks / Bidang</label>
+              <input class="form-input" id="ideaContext" placeholder="Contoh: Jurusan Teknik Informatika, niche fashion, SMA kelas 11...">
+            </div>
+            <button class="btn-primary" id="ideasBtn" onclick="doIdeas()">💡 Generate Ide</button>
+          </div>
+          <div class="result-box" id="ideasResult" style="display:none;"></div>
+          <div class="result-actions" id="ideasResultActions" style="display:none">
+            <button class="btn-secondary" onclick="copyResult('ideasResult')">📋 Salin</button>
+            <button class="btn-secondary" onclick="doIdeas()">🔄 Refresh Ide</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- HISTORY PANEL -->
+      <div class="panel" id="panel-history">
+        <div class="tool-panel">
+          <div class="section-title">📊 Riwayat & Simpanan</div>
+          <div class="section-sub">Semua hasil AI yang kamu simpan tersedia di sini</div>
+          <div style="display:flex;justify-content:flex-end;margin-bottom:12px;">
+            <button class="btn-secondary" onclick="clearHistory()">🗑️ Hapus Semua</button>
+          </div>
+          <div class="history-list" id="historyList">
+            <div class="empty-state">
+              <div class="es-icon">📂</div>
+              <p>Belum ada riwayat tersimpan.<br>Mulai chat dan simpan hasilnya!</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<!-- Drop overlay -->
+<div class="drop-overlay" id="dropOverlay">
+  <div style="font-size:60px">🖼️</div>
+  <div>Lepaskan gambar untuk dianalisis!</div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════
+// LOGO / AVATAR ANJAR AI (disematkan sebagai data URI agar file tetap satu HTML mandiri)
+// ═══════════════════════════════════════════════════
+const ANJAR_LOGO_DATA_URI = 'data:image/webp;base64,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';
+
+function injectLogoEverywhere() {
+  document.querySelectorAll('[data-anjar-logo]').forEach(el => {
+    if (el.tagName === 'IMG') {
+      el.src = ANJAR_LOGO_DATA_URI;
+    } else {
+      el.innerHTML = '<img src="' + ANJAR_LOGO_DATA_URI + '" alt="Anjar AI">';
+    }
+  });
+  const fav = document.getElementById('favicon');
+  if (fav) fav.href = ANJAR_LOGO_DATA_URI;
+}
+
+// ═══════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════
+// API key TIDAK lagi disimpan di file ini. Semua pemanggilan AI
+// (chat & generate gambar berbayar) lewat Netlify Functions, yang
+// menyimpan key sebagai Environment Variable di dashboard Netlify.
+const CHAT_ENDPOINT = '/.netlify/functions/chat';
+const IMAGE_ENDPOINT = '/.netlify/functions/image';
+
+// Pollinations.ai: generator gambar GRATIS, TANPA API KEY. Tidak akan pernah "rusak"
+// karena tidak ada key yang bisa expired/diblokir. Dipakai sebagai default.
+const USE_FREE_IMAGE_PROVIDER = true;
+
+let chatHistory = [];
+let currentMode = 'simple';
+let currentStyle = 'realistis';
+let currentSumType = 'poin';
+let currentIdeaCat = 'tugas sekolah/kuliah';
+let uploadedImgBase64 = null;
+let uploadedImgType = null;
+let chatImgBase64 = null;
+let chatImgType = null;
+let savedHistory = JSON.parse(localStorage.getItem('anjarai_history') || '[]');
+let optimizedGenPrompt = '';
+let lastGenImageUrl = '';
+
+// ═══════════════════════════════════════════════════
+// KUOTA PREMIUM HARIAN
+// ═══════════════════════════════════════════════════
+const DAILY_QUOTA_LIMIT = 50;
+
+function todayKey() {
+  return new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+}
+
+function getQuotaState() {
+  let q = JSON.parse(localStorage.getItem('anjarai_quota') || 'null');
+  if (!q || q.date !== todayKey()) {
+    q = { date: todayKey(), used: 0 };
+    localStorage.setItem('anjarai_quota', JSON.stringify(q));
+  }
+  return q;
+}
+
+function getQuotaRemaining() {
+  const q = getQuotaState();
+  return Math.max(0, DAILY_QUOTA_LIMIT - q.used);
+}
+
+function useQuota() {
+  const q = getQuotaState();
+  q.used += 1;
+  localStorage.setItem('anjarai_quota', JSON.stringify(q));
+  updateQuotaBadge();
+}
+
+function isQuotaExhausted() {
+  return getQuotaRemaining() <= 0;
+}
+
+function updateQuotaBadge() {
+  const el = document.getElementById('quotaBadge');
+  if (!el) return;
+  const remaining = getQuotaRemaining();
+  el.textContent = `Kuota: ${remaining}/${DAILY_QUOTA_LIMIT}`;
+  el.classList.toggle('quota-low', remaining <= 5);
+  el.classList.toggle('quota-empty', remaining <= 0);
+}
+
+// ═══════════════════════════════════════════════════
+// SESI PERCAKAPAN (mengingat percakapan sebelumnya)
+// ═══════════════════════════════════════════════════
+function persistSession() {
+  try {
+    localStorage.setItem('anjarai_session', JSON.stringify(chatHistory));
+  } catch (e) { /* ignore quota errors from storing large base64 images */ }
+}
+
+function restoreSession() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('anjarai_session') || '[]');
+    if (Array.isArray(saved) && saved.length) {
+      chatHistory = saved;
+      document.getElementById('welcome')?.remove();
+      chatHistory.forEach(m => {
+        if (m.role === 'user') {
+          if (Array.isArray(m.content)) {
+            const imgPart = m.content.find(p => p.type === 'image_url');
+            const textPart = m.content.find(p => p.type === 'text');
+            appendMsg('user', textPart ? textPart.text : '', true, imgPart ? imgPart.image_url.url : null);
+          } else {
+            appendMsg('user', m.content, true);
+          }
+        } else if (m.role === 'assistant') {
+          appendMsg('ai', m.content);
+        }
+      });
+    }
+  } catch (e) { /* sesi tersimpan rusak, abaikan */ }
+}
+
+// ═══════════════════════════════════════════════════
+// LOGIN GOOGLE VIA FIREBASE AUTHENTICATION
+// ═══════════════════════════════════════════════════
+// Project Firebase: anjar-06
+
+// Deteksi in-app browser / WebView yang DIBLOKIR Google untuk OAuth
+// (kebijakan "disallowed_useragent"). Contoh: browser bawaan WhatsApp,
+// Instagram, Facebook, TikTok, Line, atau WebView aplikasi Android/iOS.
+function isBlockedInAppBrowser() {
+  const ua = navigator.userAgent || '';
+  const patterns = [
+    'FBAN', 'FBAV',         // Facebook
+    'Instagram',
+    'Line/',
+    'WhatsApp',
+    'TikTok', 'musical_ly',
+    'MicroMessenger',       // WeChat
+    'wv',                    // indikator umum Android WebView ("...Build/XXX) wv)")
+    'GSA/'                   // Google App in-app browser (kadang ikut diblokir)
+  ];
+  return patterns.some(p => ua.includes(p));
+}
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDpcI7b7eVIgTo-FqQBKL_MW_tvA946BwY",
+  authDomain: "anjar-06.firebaseapp.com",
+  projectId: "anjar-06",
+  storageBucket: "anjar-06.firebasestorage.app",
+  messagingSenderId: "1056187199231",
+  appId: "1:1056187199231:web:3645ba0f13cf4bf0d526ca",
+  measurementId: "G-6YLBNSQ4B4"
+};
+
+let firebaseReady = false;
+let firebaseAuth = null;
+
+function initFirebase() {
+  if (firebaseConfig.apiKey.startsWith('GANTI_DENGAN_')) {
+    document.getElementById('googleBtnFallback').style.display = 'block';
+    return;
+  }
+
+  // Login Google via Firebase TIDAK BISA jalan kalau file dibuka langsung
+  // (file:///...) di browser — Google menolak origin file://. Ini penyebab
+  // paling umum tombol "Masuk dengan Google" terasa tidak merespon sama sekali.
+  if (window.location.protocol === 'file:') {
+    const btn = document.getElementById('googleLoginBtn');
+    const fallbackBox = document.getElementById('googleBtnFallback');
+    btn.disabled = true;
+    fallbackBox.innerHTML = 'Halaman ini dibuka langsung dari file lokal (file://), sehingga login Google tidak bisa berfungsi. Google hanya mengizinkan login dari halaman yang diakses lewat http:// atau https:// (contoh: dijalankan lewat web server / di-hosting, atau dibuka via "Live Server" di editor). Untuk sekarang silakan pakai tombol <strong>"Lanjutkan sebagai Tamu"</strong> di bawah.';
+    fallbackBox.style.display = 'block';
+    return;
+  }
+
+  if (typeof firebase === 'undefined') {
+    // SDK Firebase belum termuat (koneksi lambat), coba lagi sebentar
+    setTimeout(initFirebase, 300);
+    return;
+  }
+  try {
+    firebase.initializeApp(firebaseConfig);
+    firebaseAuth = firebase.auth();
+    firebaseReady = true;
+
+    // Analytics bersifat opsional — jangan sampai login gagal kalau analytics diblokir
+    // (misal oleh ad-blocker, atau saat dibuka dari file:// lokal)
+    try { firebase.analytics(); } catch (e) { /* analytics tidak tersedia, aman diabaikan */ }
+
+    // Tangkap hasil login lewat redirect (dipakai otomatis di in-app browser,
+    // atau sebagai fallback kalau signInWithPopup gagal/diblokir)
+    firebaseAuth.getRedirectResult().then(result => {
+      if (result && result.user) {
+        applyFirebaseUser(result.user);
+      }
+    }).catch(err => {
+      if (err && err.code && err.code !== 'auth/no-auth-event') {
+        showLoginError(err);
+      }
+    });
+
+    // Jika user pernah login dan sesi Firebase masih valid, langsung masuk
+    firebaseAuth.onAuthStateChanged(fbUser => {
+      if (fbUser && !getLoggedInUser()) {
+        applyFirebaseUser(fbUser);
+      }
+    });
+
+    if (isBlockedInAppBrowser()) {
+      const fallbackBox = document.getElementById('googleBtnFallback');
+      fallbackBox.innerHTML = 'Kamu membuka halaman ini lewat browser dalam-aplikasi (misalnya dari WhatsApp/Instagram/TikTok), yang diblokir Google untuk login. Ketuk menu &laquo;&#8943;&raquo; di pojok lalu pilih <strong>"Buka di browser"</strong> (Chrome/Safari), atau salin link halaman ini dan tempel langsung di Chrome/Safari.';
+      fallbackBox.style.display = 'block';
+    }
+  } catch (e) {
+    document.getElementById('googleBtnFallback').style.display = 'block';
+    document.getElementById('googleBtnFallback').textContent = 'Gagal menghubungkan Firebase: ' + e.message;
+  }
+}
+
+function applyFirebaseUser(fbUser) {
+  setLoggedInUser({
+    provider: 'google',
+    name: fbUser.displayName || fbUser.email,
+    email: fbUser.email,
+    picture: fbUser.photoURL || null,
+    uid: fbUser.uid,
+    loginAt: Date.now()
+  });
+  enterApp();
+}
+
+function showLoginError(err) {
+  const code = err.code || '';
+  let msg = 'Login Google gagal (' + code + '): ' + err.message;
+
+  if (code === 'auth/popup-blocked') {
+    msg = 'Popup login diblokir browser. Mencoba metode alternatif (redirect)...';
+  } else if (code === 'auth/unauthorized-domain') {
+    msg = 'Domain ini belum didaftarkan di Firebase Console. Buka Authentication \u2192 Settings \u2192 Authorized domains, lalu tambahkan domain yang sedang kamu pakai sekarang: ' + window.location.hostname;
+  } else if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+    msg = 'Login dibatalkan sebelum selesai. Coba lagi dan tunggu sampai prosesnya selesai.';
+  } else if (code === 'auth/operation-not-allowed' || code === 'auth/configuration-not-found') {
+    msg = 'Metode login Google belum diaktifkan di Firebase. Buka Firebase Console \u2192 Authentication \u2192 Sign-in method \u2192 aktifkan "Google" \u2192 pilih support email \u2192 Save.';
+  } else if (code === 'auth/invalid-api-key' || code === 'auth/api-key-not-valid') {
+    msg = 'API key Firebase tidak valid. Cek ulang firebaseConfig di kode, pastikan sama persis dengan yang di Firebase Console.';
+  } else if (code === 'auth/network-request-failed') {
+    msg = 'Gagal terhubung ke server Firebase. Cek koneksi internet kamu.';
+  } else if (code === 'auth/internal-error') {
+    msg = 'Terjadi error internal dari Google/Firebase. Coba lagi sebentar.';
+  } else if (code === 'auth/disallowed-useragent' || /disallowed_useragent/i.test(err.message || '')) {
+    msg = 'Google memblokir login dari browser dalam-aplikasi ini. Buka halaman ini di Chrome/Safari biasa (ketuk menu lalu pilih "Buka di browser"), lalu coba lagi.';
+  }
+
+  showToast(msg, 'error');
+  const fallbackBox = document.getElementById('googleBtnFallback');
+  fallbackBox.textContent = msg;
+  fallbackBox.style.display = 'block';
+  console.error('Firebase Google sign-in error:', err);
+}
+
+async function startGoogleLogin() {
+  const btn = document.getElementById('googleLoginBtn');
+  const label = document.getElementById('googleBtnLabel');
+  const fallbackBox = document.getElementById('googleBtnFallback');
+  fallbackBox.style.display = 'none';
+
+  if (window.location.protocol === 'file:') {
+    fallbackBox.innerHTML = 'Login Google tidak bisa dipakai saat halaman dibuka langsung dari file lokal (file://). Buka halaman ini lewat http://atau https:// (web server / hosting), atau gunakan tombol "Lanjutkan sebagai Tamu".';
+    fallbackBox.style.display = 'block';
+    return;
+  }
+
+  if (!firebaseReady) {
+    showToast('Firebase belum terhubung. Cek firebaseConfig di kode.', 'error');
+    fallbackBox.textContent = 'Firebase belum siap (SDK belum termuat atau firebaseConfig salah). Cek koneksi internet dan coba refresh halaman.';
+    fallbackBox.style.display = 'block';
+    return;
+  }
+
+  btn.disabled = true;
+  label.innerHTML = '<span class="spinner"></span> Menghubungkan ke Google...';
+
+  const provider = new firebase.auth.GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+
+  // Di in-app browser (WhatsApp/Instagram/TikTok dll), popup OAuth langsung
+  // ditolak Google ("disallowed_useragent"). Redirect lebih kompatibel di sana.
+  if (isBlockedInAppBrowser()) {
+    try {
+      await firebaseAuth.signInWithRedirect(provider);
+    } catch (err) {
+      showLoginError(err);
+      btn.disabled = false;
+      label.textContent = 'Masuk / Daftar dengan Google';
+    }
+    return; // halaman akan navigasi keluar, sisanya ditangani getRedirectResult setelah kembali
+  }
+
+  try {
+    const result = await firebaseAuth.signInWithPopup(provider);
+    applyFirebaseUser(result.user);
+  } catch (err) {
+    const code = err.code || '';
+    // Kalau popup gagal karena diblokir/tidak didukung, otomatis coba redirect
+    if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+      showLoginError(err);
+      try {
+        await firebaseAuth.signInWithRedirect(provider);
+        return;
+      } catch (err2) {
+        showLoginError(err2);
+      }
+    } else {
+      showLoginError(err);
+    }
+  }
+  btn.disabled = false;
+  label.textContent = 'Masuk / Daftar dengan Google';
+}
+
+function getLoggedInUser() {
+  try { return JSON.parse(localStorage.getItem('anjarai_user') || 'null'); }
+  catch (e) { return null; }
+}
+
+function setLoggedInUser(user) {
+  localStorage.setItem('anjarai_user', JSON.stringify(user));
+}
+
+function startGuestLogin() {
+  setLoggedInUser({ provider: 'guest', name: 'Tamu', email: null, picture: null, loginAt: Date.now() });
+  enterApp();
+}
+
+function enterApp() {
+  document.getElementById('loginOverlay').classList.add('hidden');
+  const user = getLoggedInUser();
+  if (user) {
+    showToast('Selamat datang, ' + user.name + '!', 'success');
+    renderUserProfile(user);
+  }
+  restoreSession();
+  updateQuotaBadge();
+}
+
+function renderUserProfile(user) {
+  document.getElementById('userName').textContent = user.name;
+  document.getElementById('userEmail').textContent = user.email || 'Mode tamu';
+  const avatarEl = document.getElementById('userAvatar');
+  if (user.picture) {
+    avatarEl.innerHTML = `<img src="${user.picture}" alt="${user.name}" style="width:100%;height:100%;border-radius:10px;object-fit:cover">`;
+  } else {
+    avatarEl.textContent = user.name.charAt(0).toUpperCase();
+  }
+}
+
+function toggleProfileMenu() {
+  const user = getLoggedInUser();
+  if (!user) return;
+  showToast(user.provider === 'google' ? 'Masuk via Google • ' + user.email : 'Sedang menjelajah sebagai Tamu', '');
+}
+
+function logoutUser() {
+  const user = getLoggedInUser();
+  localStorage.removeItem('anjarai_user');
+  localStorage.removeItem('anjarai_session');
+  chatHistory = [];
+  document.getElementById('loginOverlay').classList.remove('hidden');
+  if (user && user.provider === 'google' && firebaseReady) {
+    firebaseAuth.signOut().catch(() => {});
+  }
+}
+async function callAI(messages, systemPrompt = '') {
+  let res;
+  try {
+    res = await fetch(CHAT_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages, systemPrompt })
+    });
+  } catch (e) {
+    throw new Error('Gagal terhubung ke server. Cek koneksi internet kamu.');
+  }
+  if (res.status === 429) {
+    throw new Error('Terlalu banyak permintaan / kuota habis. Coba lagi sebentar lagi.');
+  }
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}));
+    throw new Error(errBody.error || `Server Error ${res.status}`);
+  }
+  const d = await res.json();
+  return d.reply;
+}
+
+// ═══════════════════════════════════════════════════
+// IMAGE GENERATION (gambar asli, bukan cuma teks prompt)
+// ═══════════════════════════════════════════════════
+async function callImageAPI(prompt, size = '1024x1024') {
+  if (USE_FREE_IMAGE_PROVIDER) return await requestPollinationsImage(prompt, size);
+  return await requestImage(prompt, size);
+}
+
+// Pollinations.ai — gratis, tanpa API key. Cukup panggil URL berisi prompt.
+async function requestPollinationsImage(prompt, size = '1024x1024') {
+  const [width, height] = size.split('x').map(Number);
+  const seed = Math.floor(Math.random() * 1000000);
+  const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${width || 1024}&height=${height || 1024}&seed=${seed}&nologo=true`;
+
+  // Pastikan gambar benar-benar berhasil dimuat sebelum dianggap sukses
+  try {
+    await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = resolve;
+      img.onerror = () => reject(new Error('Gagal memuat gambar dari server gratis. Coba lagi.'));
+      img.src = url;
+    });
+  } catch (e) {
+    throw e;
+  }
+  return url;
+}
+
+async function requestImage(prompt, size) {
+  let res;
+  try {
+    res = await fetch(IMAGE_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt, size })
+    });
+  } catch (e) {
+    throw new Error('Gagal terhubung ke server image generator. Cek koneksi internet kamu.');
+  }
+  if (res.status === 429) {
+    throw new Error('Kuota generate gambar habis / terlalu banyak permintaan. Coba lagi nanti.');
+  }
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}));
+    throw new Error(errBody.error || `Image Server Error ${res.status}`);
+  }
+  const d = await res.json();
+  if (!d.url) throw new Error('Server tidak mengembalikan gambar.');
+  return d.url;
+}
+
+// ═══════════════════════════════════════════════════
+// PANEL SWITCH
+// ═══════════════════════════════════════════════════
+function switchPanel(name, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  btn.classList.add('active');
+
+  const titles = {
+    'chat': '💬 Chat AI', 'image-understand': '🖼️ Analisis Gambar',
+    'image-gen': '🎨 Buat Gambar', 'summarizer': '📚 Ringkasan',
+    'notes': '📝 Catatan AI', 'quiz': '🧪 Kuis AI',
+    'ideas': '💡 Ide Generator', 'history': '📊 Riwayat'
+  };
+  document.getElementById('topbarTitle').textContent = titles[name] || '';
+  document.getElementById('modePills').style.display = name === 'chat' ? 'flex' : 'none';
+  document.getElementById('quotaBadge').style.display = name === 'chat' ? 'inline-block' : 'none';
+
+  if (name === 'history') renderHistory();
+  if (window.innerWidth <= 768) closeSidebar();
+}
+
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+  document.getElementById('sidebarBackdrop')?.classList.toggle('show');
+}
+function closeSidebar() {
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('sidebarBackdrop')?.classList.remove('show');
+}
+
+// ═══════════════════════════════════════════════════
+// THEME
+// ═══════════════════════════════════════════════════
+function toggleTheme() {
+  const t = document.getElementById('themeToggle');
+  t.classList.toggle('on');
+  document.documentElement.classList.toggle('light');
+  document.querySelector('.theme-toggle span').textContent = t.classList.contains('on') ? 'Mode Gelap' : 'Mode Terang';
+}
+
+// ═══════════════════════════════════════════════════
+// CHAT
+// ═══════════════════════════════════════════════════
+function setMode(m, btn) {
+  currentMode = m;
+  document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function getModeSystem() {
+  const modes = {
+    simple: 'Kamu adalah Anjar AI, asisten pintar yang ramah. Jawab dengan bahasa Indonesia yang santai dan mudah dipahami. Jawab singkat dan to the point. JANGAN gunakan emoji atau simbol dekoratif apapun dalam jawaban, tulis murni dalam bentuk teks biasa.',
+    detail: 'Kamu adalah Anjar AI, asisten akademik yang profesional. Jawab dengan bahasa Indonesia yang lengkap dan mendalam. Sertakan contoh, penjelasan konsep, dan struktur yang jelas. JANGAN gunakan emoji atau simbol dekoratif apapun dalam jawaban, tulis murni dalam bentuk teks biasa.',
+    ringkasan: 'Kamu adalah Anjar AI. Jawab dengan bahasa Indonesia dalam format ringkasan poin-poin singkat menggunakan tanda hubung (-), maksimal 5 poin utama. JANGAN gunakan emoji atau simbol dekoratif apapun dalam jawaban.'
+  };
+  return modes[currentMode];
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 140) + 'px';
+}
+
+function handleEnter(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); }
+}
+
+function handleChatImage(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    chatImgBase64 = e.target.result.split(',')[1];
+    chatImgType = file.type;
+    const bar = document.getElementById('imgPreviewBar');
+    bar.style.display = 'flex';
+    bar.innerHTML = `<div class="img-thumb"><img src="${e.target.result}"><button class="img-thumb-remove" onclick="removeChatImg()">✕</button></div>`;
+  };
+  reader.readAsDataURL(file);
+}
+
+function removeChatImg() {
+  chatImgBase64 = null; chatImgType = null;
+  const bar = document.getElementById('imgPreviewBar');
+  bar.style.display = 'none'; bar.innerHTML = '';
+  document.getElementById('chatFileInput').value = '';
+}
+
+async function sendChat() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text && !chatImgBase64) return;
+
+  if (isQuotaExhausted()) {
+    showToast('Kuota chat harian kamu sudah habis. Coba lagi besok.', 'error');
+    appendMsg('ai', 'Maaf, kuota chat harian Premium kamu (' + DAILY_QUOTA_LIMIT + ' chat/hari) sudah habis. Kuota akan diisi ulang otomatis besok.');
+    return;
+  }
+
+  // Remove welcome
+  document.getElementById('welcome')?.remove();
+
+  const imgDataUrl = chatImgBase64 ? `data:${chatImgType};base64,${chatImgBase64}` : null;
+  const userContent = chatImgBase64
+    ? [{ type: 'image_url', image_url: { url: imgDataUrl } }, { type: 'text', text: text || 'Jelaskan gambar ini.' }]
+    : text;
+
+  appendMsg('user', text, true, imgDataUrl);
+  chatHistory.push({ role: 'user', content: userContent });
+  persistSession();
+
+  input.value = ''; input.style.height = 'auto';
+  removeChatImg();
+  document.getElementById('sendBtn').disabled = true;
+
+  // Deteksi permintaan generate gambar, mis: "buatkan gambar...", "gambarkan...", "generate image..."
+  if (!imgDataUrl && isImageRequest(text)) {
+    await handleChatImageGeneration(text);
+    useQuota();
+    document.getElementById('sendBtn').disabled = false;
+    return;
+  }
+
+  const typingId = appendTyping();
+  try {
+    const reply = await callAI(chatHistory, getModeSystem());
+    removeTyping(typingId);
+    const cleanReply = stripEmoji(reply);
+    appendMsg('ai', cleanReply);
+    chatHistory.push({ role: 'assistant', content: cleanReply });
+    persistSession();
+    useQuota();
+    saveToHistory(text.slice(0,50) || 'Analisis Gambar', cleanReply, 'chat', false);
+  } catch (err) {
+    removeTyping(typingId);
+    appendMsg('ai', 'Maaf, terjadi error: ' + err.message);
+  }
+  document.getElementById('sendBtn').disabled = false;
+}
+
+function isImageRequest(text) {
+  if (!text) return false;
+  const t = text.toLowerCase();
+  const triggers = [
+    'buatkan gambar', 'buat gambar', 'buatkan saya gambar', 'gambarkan', 'generate gambar',
+    'generate image', 'create image', 'create an image', 'draw me', 'draw a', 'lukiskan',
+    'buatkan foto', 'bikin gambar', 'bikinkan gambar', 'render gambar'
+  ];
+  return triggers.some(trig => t.includes(trig));
+}
+
+async function handleChatImageGeneration(promptText) {
+  const typingId = appendTyping();
+  try {
+    const optimized = await callAI([{
+      role: 'user',
+      content: `Buat prompt gambar yang sangat detail dalam bahasa Inggris untuk AI image generator berdasarkan permintaan ini: "${promptText}". Format output: Hanya tulis prompt Inggris yang sudah dioptimalkan, tanpa penjelasan lain. Tambahkan detail pencahayaan, komposisi, dan kualitas (4K, detailed, masterpiece).`
+    }]);
+    const imgUrl = await callImageAPI(optimized.trim());
+    removeTyping(typingId);
+    appendImageMsg(imgUrl, promptText);
+    chatHistory.push({ role: 'assistant', content: `[Gambar berhasil dibuat untuk: ${promptText}]` });
+    saveToHistory(promptText.slice(0,50), imgUrl, 'image', false);
+  } catch (err) {
+    removeTyping(typingId);
+    appendMsg('ai', 'Gagal membuat gambar: ' + err.message);
+  }
+}
+
+function appendImageMsg(imgUrl, promptText) {
+  const msgs = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = 'msg ai';
+  const time = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  div.innerHTML = `
+    <div class="msg-avatar"><img src="${ANJAR_LOGO_DATA_URI}" alt="Anjar AI"></div>
+    <div>
+      <div class="msg-bubble">
+        <img src="${imgUrl}" class="gen-result-img" alt="${promptText}" style="max-width:340px;display:block;cursor:pointer" onclick="window.open('${imgUrl}','_blank')">
+        <div class="img-actions">
+          <button class="btn-secondary" onclick="downloadImageFromUrl('${imgUrl}')">⬇️ Unduh</button>
+        </div>
+      </div>
+      <div class="msg-meta">${time}</div>
+    </div>`;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function downloadImageFromUrl(url) {
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'auraai-gambar-' + Date.now() + '.png';
+  a.target = '_blank';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+function sendQuick(q) {
+  document.getElementById('chatInput').value = q;
+  sendChat();
+}
+
+function appendMsg(role, text, isUser = false, imageUrl = null) {
+  const msgs = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = 'msg ' + (isUser ? 'user' : 'ai');
+  const time = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  const displayText = isUser ? text : stripEmoji(text);
+  const imgHtml = imageUrl ? `<img src="${imageUrl}" class="msg-img" alt="Gambar terkirim" onclick="window.open('${imageUrl}','_blank')">` : '';
+  const textHtml = displayText ? formatText(displayText) : '';
+  div.innerHTML = `
+    <div class="msg-avatar">${isUser ? '<span class="avatar-fallback">U</span>' : `<img src="${ANJAR_LOGO_DATA_URI}" alt="Anjar AI">`}</div>
+    <div>
+      <div class="msg-bubble">${imgHtml}${textHtml}</div>
+      <div class="msg-meta">${time}</div>
+    </div>`;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function formatText(t) {
+  return t.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+          .replace(/`(.*?)`/g, '<code>$1</code>')
+          .replace(/\n/g, '<br>');
+}
+
+// Menghapus emoji & simbol dekoratif dari jawaban AI (mode chat Anjar AI dibuat polos tanpa emoji)
+function stripEmoji(str) {
+  if (!str) return str;
+  return str
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F1E6}-\u{1F1FF}\u{2190}-\u{21FF}\u{2B00}-\u{2BFF}\uFE0F]/gu, '')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+}
+
+function appendTyping() {
+  const msgs = document.getElementById('chatMessages');
+  const id = 'typing-' + Date.now();
+  const div = document.createElement('div');
+  div.className = 'msg ai'; div.id = id;
+  div.innerHTML = `<div class="msg-avatar"><img src="${ANJAR_LOGO_DATA_URI}" alt="Anjar AI"></div><div class="msg-bubble"><div class="typing-indicator"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>`;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+  return id;
+}
+
+function removeTyping(id) {
+  document.getElementById(id)?.remove();
+}
+
+function newChat() {
+  if (chatHistory.length > 0) {
+    const firstUserMsg = chatHistory.find(m => m.role === 'user');
+    const title = typeof firstUserMsg?.content === 'string'
+      ? firstUserMsg.content.slice(0, 50)
+      : 'Obrolan dengan gambar';
+    const transcript = chatHistory.map(m => {
+      const role = m.role === 'user' ? 'Kamu' : 'Anjar AI';
+      const text = typeof m.content === 'string' ? m.content : '[pesan berisi gambar]';
+      return `${role}: ${text}`;
+    }).join('\n\n');
+    saveToHistory(title, transcript, 'chat', false);
+  }
+  clearChat();
+  switchPanel('chat', document.querySelector('[data-panel="chat"]'));
+  showToast('Obrolan baru dimulai!', 'success');
+}
+
+function clearChat() {
+  chatHistory = [];
+  localStorage.removeItem('anjarai_session');
+  const msgs = document.getElementById('chatMessages');
+  msgs.innerHTML = '';
+  const w = document.createElement('div');
+  w.className = 'welcome'; w.id = 'welcome';
+  w.innerHTML = `<div class="welcome-logo" data-anjar-logo>A</div><h1>Chat baru dimulai</h1><p>Siap membantu! Tanya apa saja.</p>`;
+  injectLogoEverywhere();
+  msgs.appendChild(w);
+}
+
+// ═══════════════════════════════════════════════════
+// IMAGE UNDERSTAND
+// ═══════════════════════════════════════════════════
+function handleImgUpload(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    uploadedImgBase64 = e.target.result.split(',')[1];
+    uploadedImgType = file.type;
+    document.getElementById('uploadedImg').src = e.target.result;
+    document.getElementById('uploadedImgWrap').style.display = 'block';
+    document.getElementById('imgActionWrap').style.display = 'block';
+    document.getElementById('imgResult').style.display = 'none';
+    document.getElementById('imgResultActions').style.display = 'none';
+  };
+  reader.readAsDataURL(file);
+}
+
+async function analyzeImage(type) {
+  if (!uploadedImgBase64) { showToast('Upload gambar dulu!', 'error'); return; }
+  if (type === 'ask') {
+    document.getElementById('imgCustomQ').style.display = 'block';
+    return;
+  }
+
+  const prompts = {
+    describe: 'Jelaskan secara lengkap isi gambar ini dalam bahasa Indonesia. Sebutkan objek, warna, konteks, dan hal menarik lainnya.',
+    ocr: 'Baca dan transkripsi SEMUA teks yang ada dalam gambar ini. Jika tidak ada teks, katakan demikian.',
+    diagram: 'Analisis gambar/diagram ini secara mendalam. Jelaskan struktur, komponen, alur, dan maknanya dalam bahasa Indonesia.'
+  };
+
+  await doImageAnalysis(prompts[type]);
+}
+
+async function doImageAsk() {
+  const q = document.getElementById('imgQuestion').value.trim();
+  if (!q) return;
+  await doImageAnalysis(q);
+}
+
+async function doImageAnalysis(prompt) {
+  const result = document.getElementById('imgResult');
+  result.style.display = 'block';
+  result.className = 'result-box loading';
+  result.innerHTML = '<span class="spinner"></span> Menganalisis gambar...';
+  document.getElementById('imgResultActions').style.display = 'none';
+
+  try {
+    const reply = await callAI([{
+      role: 'user',
+      content: [
+        { type: 'image_url', image_url: { url: `data:${uploadedImgType};base64,${uploadedImgBase64}` } },
+        { type: 'text', text: prompt }
+      ]
+    }], 'Kamu adalah Anjar AI, asisten analisis visual. Jawab dalam bahasa Indonesia yang jelas dan terstruktur. JANGAN gunakan emoji atau simbol dekoratif apapun dalam jawaban.');
+    result.className = 'result-box';
+    result.textContent = stripEmoji(reply);
+    document.getElementById('imgResultActions').style.display = 'flex';
+  } catch (err) {
+    result.className = 'result-box error';
+    result.textContent = 'Error: ' + err.message;
+  }
+}
+
+// ═══════════════════════════════════════════════════
+// IMAGE GEN
+// ═══════════════════════════════════════════════════
+function selectStyle(el, style) {
+  currentStyle = style;
+  document.querySelectorAll('#styleGrid .style-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+}
+
+async function generateImage() {
+  const prompt = document.getElementById('genPrompt').value.trim();
+  if (!prompt) { showToast('Isi deskripsi gambar dulu!', 'error'); return; }
+
+  const btn = document.getElementById('genImgBtn');
+  btn.disabled = true; btn.textContent = '⏳ Menyiapkan prompt...';
+
+  const resultWrap = document.getElementById('genImgResult');
+  resultWrap.style.display = 'block';
+  document.getElementById('genImgDesc').innerHTML = '<span class="spinner"></span> Menyusun prompt detail...';
+  document.getElementById('genImgPicWrap').style.display = 'none';
+
+  try {
+    const optimized = await callAI([{
+      role: 'user',
+      content: `Buat prompt gambar yang sangat detail dalam bahasa Inggris untuk AI image generator berdasarkan deskripsi ini: "${prompt}". Style: ${currentStyle}.
+      Format output: Hanya tulis prompt Inggris yang sudah dioptimalkan, tidak perlu penjelasan lain. Tambahkan detail pencahayaan, komposisi, kualitas (4K, detailed, masterpiece) dan style marker yang tepat.`
+    }]);
+
+    optimizedGenPrompt = optimized.trim();
+    document.getElementById('genImgDesc').textContent = `✨ Prompt: ${optimizedGenPrompt}`;
+
+    btn.textContent = '⏳ Membuat gambar...';
+    document.getElementById('genImgPicWrap').innerHTML = '<div style="text-align:center;padding:30px"><span class="spinner"></span><br><span style="color:var(--muted);font-size:13px">Menghasilkan gambar, mohon tunggu...</span></div>';
+    document.getElementById('genImgPicWrap').style.display = 'block';
+
+    const imgUrl = await callImageAPI(optimizedGenPrompt);
+
+    document.getElementById('genImgPicWrap').innerHTML = `
+      <img src="${imgUrl}" class="gen-result-img" alt="Generated image" id="genResultImgEl">
+      <div class="img-actions">
+        <button class="btn-secondary" onclick="downloadGenImage()">⬇️ Unduh Gambar</button>
+        <button class="btn-secondary" onclick="saveToHistory('Gambar: ${prompt.slice(0,40).replace(/'/g,"\\'")}', '${imgUrl.replace(/'/g,"\\'")}', 'image')">💾 Simpan</button>
+      </div>`;
+    lastGenImageUrl = imgUrl;
+    showToast('✅ Gambar berhasil dibuat!', 'success');
+  } catch (err) {
+    document.getElementById('genImgDesc').textContent = '';
+    document.getElementById('genImgPicWrap').style.display = 'block';
+    document.getElementById('genImgPicWrap').innerHTML = `<div class="result-box error">❌ ${err.message}</div>`;
+  }
+  btn.disabled = false; btn.textContent = '✨ Buat Gambar';
+}
+
+function downloadGenImage() {
+  if (!lastGenImageUrl) return;
+  const a = document.createElement('a');
+  a.href = lastGenImageUrl;
+  a.download = 'auraai-gambar-' + Date.now() + '.png';
+  a.target = '_blank';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+// ═══════════════════════════════════════════════════
+// SUMMARIZER
+// ═══════════════════════════════════════════════════
+function selectSumType(el, type) {
+  currentSumType = type;
+  document.querySelectorAll('#sumTypeGrid .style-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+}
+
+async function doSummarize() {
+  const text = document.getElementById('sumInput').value.trim();
+  if (!text) { showToast('Masukkan teks dulu!', 'error'); return; }
+
+  const btn = document.getElementById('sumBtn');
+  btn.disabled = true; btn.textContent = '⏳ Meringkas...';
+
+  const typePrompts = {
+    poin: 'Buat ringkasan dalam format poin-poin utama dengan emoji bullet. Maksimal 8 poin. Sertakan judul dan kesimpulan singkat.',
+    paragraf: 'Buat ringkasan dalam 2-3 paragraf yang mengalir, padat, dan mudah dipahami.',
+    singkat: 'Buat ringkasan SUPER SINGKAT maksimal 3 kalimat yang menangkap inti sari utama.'
+  };
+
+  const result = document.getElementById('sumResult');
+  result.style.display = 'block';
+  result.className = 'result-box loading';
+  result.innerHTML = '<span class="spinner"></span> Meringkas...';
+
+  try {
+    const reply = await callAI([{ role: 'user', content: `Teks:\n${text}\n\nTugas: ${typePrompts[currentSumType]}` }],
+      'Kamu adalah Anjar AI, asisten ringkasan teks. Jawab dalam bahasa Indonesia yang jelas dan terstruktur. JANGAN gunakan emoji atau simbol dekoratif apapun dalam jawaban.');
+    result.className = 'result-box';
+    result.textContent = stripEmoji(reply);
+    document.getElementById('sumResultActions').style.display = 'flex';
+  } catch (err) {
+    result.className = 'result-box error';
+    result.textContent = 'Error: ' + err.message;
+  }
+  btn.disabled = false; btn.textContent = '📚 Ringkas Sekarang';
+}
+
+// ═══════════════════════════════════════════════════
+// NOTES
+// ═══════════════════════════════════════════════════
+async function doNotes() {
+  const text = document.getElementById('notesInput').value.trim();
+  if (!text) { showToast('Masukkan topik atau materi!', 'error'); return; }
+
+  const btn = document.getElementById('notesBtn');
+  btn.disabled = true; btn.textContent = '⏳ Membuat catatan...';
+
+  const result = document.getElementById('notesResult');
+  result.style.display = 'block';
+  result.className = 'result-box loading';
+  result.innerHTML = '<span class="spinner"></span> Membuat catatan...';
+
+  try {
+    const reply = await callAI([{ role: 'user', content: `Buat catatan belajar lengkap dan terstruktur tentang: "${text}"
+
+Format catatan:
+📌 JUDUL: [nama topik]
+━━━━━━━━━━━━━━━━━━━
+📖 PENGERTIAN
+[definisi singkat]
+
+🔑 POIN-POIN PENTING
+• [poin 1]
+• [poin 2]
+• [dst...]
+
+💡 CONTOH / ILUSTRASI
+[contoh konkret jika relevan]
+
+📝 KESIMPULAN
+[ringkasan 2-3 kalimat]
+
+⚡ KATA KUNCI
+[kata kunci penting dipisah koma]` }],
+      'Kamu adalah Anjar AI, tutor pintar. Buat catatan belajar dalam bahasa Indonesia yang menarik dan mudah dimengerti. JANGAN gunakan emoji atau simbol dekoratif apapun dalam jawaban.');
+    result.className = 'result-box';
+    result.textContent = stripEmoji(reply);
+    document.getElementById('notesResultActions').style.display = 'flex';
+  } catch (err) {
+    result.className = 'result-box error';
+    result.textContent = 'Error: ' + err.message;
+  }
+  btn.disabled = false; btn.textContent = '📝 Buat Catatan';
+}
+
+// ═══════════════════════════════════════════════════
+// QUIZ
+// ═══════════════════════════════════════════════════
+async function doQuiz() {
+  const topic = document.getElementById('quizTopic').value.trim();
+  if (!topic) { showToast('Masukkan topik kuis!', 'error'); return; }
+
+  const type = document.getElementById('quizType').value;
+  const level = document.getElementById('quizLevel').value;
+  const count = document.getElementById('quizCount').value;
+
+  const btn = document.getElementById('quizBtn');
+  btn.disabled = true; btn.textContent = '⏳ Membuat kuis...';
+
+  const quizResult = document.getElementById('quizResult');
+  quizResult.style.display = 'block';
+  quizResult.innerHTML = '<div class="result-box loading"><span class="spinner"></span> Membuat soal kuis...</div>';
+
+  try {
+    const prompt = type === 'pilihan ganda'
+      ? `Buat ${count} soal pilihan ganda level ${level} tentang "${topic}". 
+Format JSON array:
+[{"soal":"...","opsi":["A. ...","B. ...","C. ...","D. ..."],"jawaban":"A","pembahasan":"..."}]
+Hanya output JSON, tidak ada teks lain.`
+      : `Buat ${count} soal ${type} level ${level} tentang "${topic}".
+Format JSON array:
+[{"soal":"...","jawaban":"...","pembahasan":"..."}]
+Hanya output JSON.`;
+
+    const raw = await callAI([{ role: 'user', content: prompt }]);
+    let questions;
+    try {
+      const clean = raw.replace(/```json?/g, '').replace(/```/g, '').trim();
+      questions = JSON.parse(clean);
+    } catch { throw new Error('Gagal parse JSON kuis'); }
+
+    renderQuiz(questions, type);
+  } catch (err) {
+    quizResult.innerHTML = `<div class="result-box error">Error: ${err.message}</div>`;
+  }
+  btn.disabled = false; btn.textContent = '🧪 Buat Kuis';
+}
+
+function renderQuiz(questions, type) {
+  const el = document.getElementById('quizResult');
+  let score = 0; let answered = 0;
+
+  let html = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+    <strong style="font-size:15px">📝 ${questions.length} Soal Tersedia</strong>
+    <div id="scoreDisplay" style="font-size:13px;color:var(--muted)"></div>
+  </div>`;
+
+  questions.forEach((q, i) => {
+    const isPG = type === 'pilihan ganda';
+    html += `<div class="quiz-question">
+      <div class="quiz-q">Soal ${i+1}: ${q.soal}</div>`;
+
+    if (isPG && q.opsi) {
+      html += `<div class="quiz-opts" id="opts-${i}">`;
+      q.opsi.forEach((opt, j) => {
+        const letter = String.fromCharCode(65 + j);
+        html += `<div class="quiz-opt" onclick="checkAnswer(${i},'${letter}','${q.jawaban}',this)">${opt}</div>`;
+      });
+      html += `</div>`;
+    } else {
+      html += `<div style="margin-top:8px">
+        <textarea class="form-textarea" style="min-height:60px" placeholder="Tuliskan jawaban kamu..."></textarea>
+      </div>
+      <div style="margin-top:6px;padding:8px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--border);font-size:12px;color:var(--muted)">
+        💡 Kunci: ${q.jawaban}
+      </div>`;
+    }
+
+    if (q.pembahasan) {
+      html += `<div id="discuss-${i}" style="display:none;margin-top:8px;padding:8px 12px;border-radius:8px;background:var(--bg);border:1px solid var(--border);font-size:12px;color:var(--muted)">
+        📖 ${q.pembahasan}
+      </div>`;
+    }
+
+    html += `</div>`;
+  });
+
+  el.innerHTML = html;
+
+  window.checkAnswer = (i, selected, correct, el) => {
+    const opts = document.getElementById('opts-' + i);
+    if (opts.querySelector('.correct, .wrong')) return; // already answered
+    el.classList.add(selected === correct ? 'correct' : 'wrong');
+    if (selected !== correct) {
+      opts.querySelectorAll('.quiz-opt').forEach(o => {
+        if (o.textContent.startsWith(correct)) o.classList.add('correct');
+      });
+    }
+    document.getElementById('discuss-' + i)?.style && (document.getElementById('discuss-' + i).style.display = 'block');
+    answered++;
+    if (selected === correct) score++;
+    document.getElementById('scoreDisplay').textContent = `✅ ${score}/${answered} benar`;
+  };
+}
+
+// ═══════════════════════════════════════════════════
+// IDEAS
+// ═══════════════════════════════════════════════════
+function selectIdeaCat(el, cat) {
+  currentIdeaCat = cat;
+  document.querySelectorAll('#ideaCatGrid .style-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+}
+
+async function doIdeas() {
+  const context = document.getElementById('ideaContext').value.trim();
+  const btn = document.getElementById('ideasBtn');
+  btn.disabled = true; btn.textContent = '⏳ Menghasilkan ide...';
+
+  const result = document.getElementById('ideasResult');
+  result.style.display = 'block';
+  result.className = 'result-box loading';
+  result.innerHTML = '<span class="spinner"></span> Menghasilkan ide kreatif...';
+
+  try {
+    const reply = await callAI([{
+      role: 'user',
+      content: `Generate 8 ide ${currentIdeaCat} yang inovatif dan konkret${context ? ` untuk: ${context}` : ''}. 
+Setiap ide harus:
+- Memiliki nama/judul yang menarik
+- Deskripsi singkat 1-2 kalimat
+- 1 keunggulan utama
+
+Format:
+💡 Ide 1: [Judul]
+📌 [Deskripsi]
+⭐ [Keunggulan]
+
+[lanjutkan untuk ide 2-8]`
+    }], 'Kamu adalah Anjar AI, konsultan kreatif. Berikan ide yang segar, praktis, dan relevan dengan tren terkini. Jawab dalam bahasa Indonesia. JANGAN gunakan emoji atau simbol dekoratif apapun dalam jawaban.');
+
+    result.className = 'result-box';
+    result.textContent = stripEmoji(reply);
+    document.getElementById('ideasResultActions').style.display = 'flex';
+  } catch (err) {
+    result.className = 'result-box error';
+    result.textContent = 'Error: ' + err.message;
+  }
+  btn.disabled = false; btn.textContent = '💡 Generate Ide';
+}
+
+// ═══════════════════════════════════════════════════
+// HISTORY
+// ═══════════════════════════════════════════════════
+function saveToHistory(title, content, type, showNotif = true) {
+  const item = { id: Date.now(), title, content, type, date: new Date().toLocaleDateString('id-ID') };
+  savedHistory.unshift(item);
+  if (savedHistory.length > 50) savedHistory = savedHistory.slice(0, 50);
+  localStorage.setItem('anjarai_history', JSON.stringify(savedHistory));
+  if (showNotif) showToast('✅ Disimpan ke riwayat!', 'success');
+}
+
+function renderHistory() {
+  const el = document.getElementById('historyList');
+  if (!savedHistory.length) {
+    el.innerHTML = '<div class="empty-state"><div class="es-icon">📂</div><p>Belum ada riwayat tersimpan.<br>Mulai chat dan simpan hasilnya!</p></div>';
+    return;
+  }
+
+  const icons = { chat:'💬', image:'🖼️', summary:'📚', notes:'📝', ideas:'💡' };
+  el.innerHTML = savedHistory.map(item => `
+    <div class="history-item" onclick="viewHistoryItem(${item.id})">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+        <span class="hi-tag">${icons[item.type] || '📄'} ${item.type}</span>
+      </div>
+      <div class="hi-title">${escapeHtml(item.title || 'Tanpa judul')}</div>
+      ${item.type === 'image'
+        ? `<img src="${item.content}" style="max-width:120px;border-radius:8px;margin-top:4px">`
+        : `<div class="hi-preview">${escapeHtml((item.content || '').slice(0,100))}...</div>`}
+      <div class="hi-meta">
+        <span>📅 ${item.date}</span>
+        <button onclick="event.stopPropagation();deleteHistoryItem(${item.id})" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:12px;margin-left:auto">🗑️ Hapus</button>
+      </div>
+    </div>`).join('');
+}
+
+function viewHistoryItem(id) {
+  const item = savedHistory.find(h => h.id === id);
+  if (!item) return;
+  const w = window.open('', '_blank', 'width=700,height=500');
+  const safeTitle = escapeHtml(item.title || '');
+  const body = item.type === 'image'
+    ? `<img src="${item.content}" style="max-width:100%;border-radius:12px">`
+    : `<p>${escapeHtml(item.content || '')}</p>`;
+  w.document.write(`<html><head><title>${safeTitle}</title><style>body{font-family:sans-serif;padding:24px;white-space:pre-wrap;line-height:1.7;}</style></head><body><h2>${safeTitle}</h2><hr>${body}</body></html>`);
+}
+
+function escapeHtml(str) {
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+function deleteHistoryItem(id) {
+  savedHistory = savedHistory.filter(h => h.id !== id);
+  localStorage.setItem('anjarai_history', JSON.stringify(savedHistory));
+  renderHistory();
+}
+
+function clearHistory() {
+  if (!confirm('Hapus semua riwayat?')) return;
+  savedHistory = [];
+  localStorage.removeItem('anjarai_history');
+  renderHistory();
+  showToast('Riwayat dihapus', 'success');
+}
+
+// ═══════════════════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════════════════
+function copyResult(id) {
+  const text = document.getElementById(id).textContent;
+  navigator.clipboard.writeText(text).then(() => showToast('✅ Disalin!', 'success'));
+}
+
+function showToast(msg, type = '') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show ' + type;
+  setTimeout(() => t.className = 'toast', 2500);
+}
+
+// ═══════════════════════════════════════════════════
+// DRAG & DROP
+// ═══════════════════════════════════════════════════
+document.addEventListener('dragover', e => { e.preventDefault(); document.getElementById('dropOverlay').classList.add('show'); });
+document.addEventListener('dragleave', e => { if (!e.relatedTarget) document.getElementById('dropOverlay').classList.remove('show'); });
+document.addEventListener('drop', e => {
+  e.preventDefault();
+  document.getElementById('dropOverlay').classList.remove('show');
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith('image/')) {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      chatImgBase64 = ev.target.result.split(',')[1];
+      chatImgType = file.type;
+      const bar = document.getElementById('imgPreviewBar');
+      bar.style.display = 'flex';
+      bar.innerHTML = `<div class="img-thumb"><img src="${ev.target.result}"><button class="img-thumb-remove" onclick="removeChatImg()">✕</button></div>`;
+      switchPanel('chat', document.querySelector('[data-panel="chat"]'));
+      showToast('📎 Gambar siap dianalisis!', 'success');
+    };
+    reader.readAsDataURL(file);
+  }
+});
+
+// IMG upload zone drag
+const uz = document.getElementById('imgUploadZone');
+if (uz) {
+  uz.addEventListener('dragover', e => { e.preventDefault(); uz.classList.add('drag'); });
+  uz.addEventListener('dragleave', () => uz.classList.remove('drag'));
+  uz.addEventListener('drop', e => {
+    e.preventDefault(); uz.classList.remove('drag');
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith('image/')) {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        uploadedImgBase64 = ev.target.result.split(',')[1];
+        uploadedImgType = file.type;
+        document.getElementById('uploadedImg').src = ev.target.result;
+        document.getElementById('uploadedImgWrap').style.display = 'block';
+        document.getElementById('imgActionWrap').style.display = 'block';
+      };
+      reader.readAsDataURL(file);
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════════
+// INIT: cek status login & koneksi server
+// ═══════════════════════════════════════════════════
+(function init() {
+  injectLogoEverywhere();
+  const user = getLoggedInUser();
+  if (user) {
+    document.getElementById('loginOverlay').classList.add('hidden');
+    renderUserProfile(user);
+    restoreSession();
+  }
+  initFirebase(); // selalu siapkan Firebase (dibutuhkan juga saat logout)
+  updateQuotaBadge();
+
+  // Cek apakah Netlify Function sudah aktif & Environment Variable API key sudah diisi
+  fetch('/.netlify/functions/health').then(r => r.json()).then(d => {
+    if (!d.chatKeyConfigured) {
+      showToast('OPENROUTER_API_KEY belum diisi di Environment Variables Netlify', 'error');
+    }
+  }).catch(() => {
+    showToast('Tidak bisa terhubung ke Netlify Functions. Cek deploy log di dashboard Netlify.', 'error');
+  });
+})();
+
+// Tangkap error JS yang tidak tertangani supaya tombol yang "diam" tidak
+// membuat bingung — pesan error langsung muncul sebagai toast.
+window.addEventListener('error', e => {
+  console.error('Unhandled error:', e.error || e.message);
+  showToast('Terjadi error: ' + (e.message || 'lihat console'), 'error');
+});
+window.addEventListener('unhandledrejection', e => {
+  console.error('Unhandled promise rejection:', e.reason);
+  const msg = (e.reason && e.reason.message) ? e.reason.message : String(e.reason);
+  showToast('Terjadi error: ' + msg, 'error');
+});
+</script>
+</body>
+</html>
